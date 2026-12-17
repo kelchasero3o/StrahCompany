@@ -17,6 +17,14 @@
   };
   const claimStatuses = { new: "Новая", in_progress: "В работе", closed: "Закрыта" };
   const policyStatuses = { active: "Действует", upcoming: "Ожидает начала", expired: "Истёк" };
+  const detailLabels = {
+    make: "Марка", model: "Модель", registrationNumber: "Госномер", vin: "VIN",
+    year: "Год выпуска", enginePower: "Мощность, л.с.", value: "Оценочная стоимость",
+    address: "Адрес", area: "Площадь, м²", insuredValue: "Страховая сумма",
+    insuredName: "Застрахованное лицо", birthDate: "Дата рождения",
+    destination: "Направление", durationDays: "Дней", petType: "Вид животного",
+    breed: "Порода", age: "Возраст", description: "Описание"
+  };
   const auditNames = {
     registered: "Регистрация", login_succeeded: "Вход", login_failed: "Неудачный вход",
     logout: "Выход", profile_updated: "Изменение профиля", password_changed: "Смена пароля",
@@ -333,7 +341,7 @@
 
   function objectSummary(details) {
     return Object.entries(details || {}).map(([key, value]) =>
-      `<span>${escapeHtml(key)}: ${escapeHtml(value)}</span>`).join(" · ");
+      `<span>${escapeHtml(detailLabels[key] || key)}: ${escapeHtml(value)}</span>`).join(" · ");
   }
 
   async function objectsPage() {
