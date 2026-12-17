@@ -14,6 +14,7 @@ import ru.insurance.config.AppConfig;
 import ru.insurance.db.Database;
 import ru.insurance.security.PasswordHasher;
 import ru.insurance.service.ApplicationServices;
+import ru.insurance.service.DemoDataSeeder;
 
 import java.security.SecureRandom;
 import java.sql.Connection;
@@ -50,6 +51,7 @@ public final class Main {
         }
 
         bootstrapChiefExecutive(database, config);
+        new DemoDataSeeder(database, config).seedIfEnabled();
 
         ApiServer server = new ApiServer(config, new ApiController(services));
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
