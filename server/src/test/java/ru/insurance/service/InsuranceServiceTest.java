@@ -7,7 +7,9 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InsuranceServiceTest {
     @Test
@@ -45,5 +47,21 @@ class InsuranceServiceTest {
 
         ApiException error = assertThrows(ApiException.class, () -> InsuranceService.quote(product, Map.of()));
         assertEquals(400, error.status());
+    }
+
+    @Test
+    void applicationTransitionsRequireReviewBeforeIssuing() {
+        assertTrue(InsuranceService.canTransitionApplication("new", "in_progress"));
+        assertTrue(InsuranceService.canTransitionApplication("in_progress", "under_review"));
+        assertTrue(InsuranceService.canTransitionApplication("under_review", "approved"));
+        assertFalse(InsuranceService.canTransitionApplication("new", "approved"));
+        assertFalse(InsuranceService.canTransitionApplication("approved", "in_progress"));
+    }
+
+    @Test
+    void closedClaimCannotBeReopened() {
+        assertTrue(InsuranceService.canTransitionClaim("new", "in_progress"));
+        assertTrue(InsuranceService.canTransitionClaim("in_progress", "closed"));
+        assertFalse(InsuranceService.canTransitionClaim("closed", "in_progress"));
     }
 }

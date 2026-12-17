@@ -200,7 +200,7 @@ public final class InsuranceService {
             Map<String, Object> application = repository.findApplicationForUpdate(connection, id);
             if (application == null) throw new ApiException(404, "Заявка на полис не найдена");
             String current = String.valueOf(application.get("status"));
-            if (!APPLICATION_TRANSITIONS.getOrDefault(current, Set.of()).contains(nextStatus)) {
+            if (!canTransitionApplication(current, nextStatus)) {
                 throw new ApiException(409, "Недопустимый переход статуса заявки");
             }
             if (nextStatus.equals("rejected") && comment.isBlank()) {
@@ -278,7 +278,7 @@ public final class InsuranceService {
             Map<String, Object> claim = repository.findClaimForUpdate(connection, id);
             if (claim == null) throw new ApiException(404, "Заявка на выплату не найдена");
             String current = String.valueOf(claim.get("status"));
-            if (!CLAIM_TRANSITIONS.getOrDefault(current, Set.of()).contains(nextStatus)) {
+            if (!canTransitionClaim(current, nextStatus)) {
                 throw new ApiException(409, "Недопустимый переход статуса страхового случая");
             }
             if (nextStatus.equals("closed") && (payout == null || comment.isBlank())) {
@@ -351,6 +351,14 @@ public final class InsuranceService {
         BigDecimal minimum = decimal(product.get("minimumPrice"), "minimumPrice");
         if (calculated.compareTo(minimum) < 0) calculated = minimum;
         return calculated.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    static boolean canTransitionApplication(String current, String next) {
+        return APPLICATION_TRANSITIONS.getOrDefault(current, Set.of()).contains(next);
+    }
+
+    static boolean canTransitionClaim(String current, String next) {
+        return CLAIM_TRANSITIONS.getOrDefault(current, Set.of()).contains(next);
     }
 
     private static void ensureProductMatches(Map<String, Object> product, Map<String, Object> object) {
