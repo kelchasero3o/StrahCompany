@@ -1,0 +1,376 @@
+openapi: 3.1.0
+info:
+  title: Страховая компания API
+  version: 1.0.0
+  description: >
+    Учебный REST API для объектов страхования, заявок на полисы и страховых случаев.
+    Тарифы и расчёты демонстрационные и не являются предложением страховщика.
+servers:
+  - url: /api
+security:
+  - sessionCookie: []
+tags:
+  - name: Авторизация
+  - name: Справочники
+  - name: Объекты
+  - name: Полисы
+  - name: Страховые случаи
+  - name: Управление
+paths:
+  /health:
+    get:
+      tags: [Управление]
+      summary: Проверить состояние API
+      security: []
+      responses:
+        "200": { description: Сервер доступен }
+  /auth/register:
+    post:
+      tags: [Авторизация]
+      summary: Зарегистрировать клиента или отправить запрос роли CEO
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, fullName, password, confirmPassword, requestedRole]
+              properties:
+                username: { type: string, minLength: 3, maxLength: 80 }
+                fullName: { type: string, maxLength: 160 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+                confirmPassword: { type: string, minLength: 12, maxLength: 128 }
+                requestedRole: { type: string, enum: [client, manager, admin] }
+      responses:
+        "201": { description: Аккаунт создан; привилегированные роли ожидают решения CEO }
+        "400": { description: Данные не прошли проверку }
+  /auth/login:
+    post:
+      tags: [Авторизация]
+      summary: Войти и получить серверную сессию
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        "200": { description: Успешный вход; сессионная cookie установлена }
+        "401": { description: Неверный логин или пароль }
+  /auth/me:
+    get:
+      tags: [Авторизация]
+      summary: Получить текущий аккаунт
+      responses:
+        "200": { description: Данные аккаунта и роль }
+        "401": { description: Нет активной сессии }
+  /auth/logout:
+    post:
+      tags: [Авторизация]
+      summary: Завершить сессию
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Сессия закрыта }
+  /auth/change-password:
+    post:
+      tags: [Авторизация]
+      summary: Сменить пароль
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword, confirmPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 12, maxLength: 128 }
+                confirmPassword: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "200": { description: Пароль обновлён }
+        "400": { description: Текущий пароль неверен или новые пароли не совпадают }
+  /auth/profile:
+    patch:
+      tags: [Авторизация]
+      summary: Изменить ФИО
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName]
+              properties:
+                fullName: { type: string, minLength: 1, maxLength: 160 }
+      responses:
+        "200": { description: Профиль обновлён }
+  /role-requests:
+    get:
+      tags: [Управление]
+      summary: Список запросов на роль (CEO)
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, approved, rejected, all], default: pending }
+      responses:
+        "200": { description: Запросы на повышение роли }
+        "403": { description: Только CEO }
+    post:
+      tags: [Авторизация]
+      summary: Запросить повышение до менеджера или администратора
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestedRole]
+              properties:
+                requestedRole: { type: string, enum: [manager, admin] }
+      responses:
+        "201": { description: Запрос ожидает решения CEO }
+  /role-requests/{id}/approve:
+    post:
+      tags: [Управление]
+      summary: Одобрить роль
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Роль назначена }
+  /role-requests/{id}/reject:
+    post:
+      tags: [Управление]
+      summary: Отклонить запрос роли
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Запрос отклонён }
+  /object-types:
+    get:
+      tags: [Справочники]
+      summary: Типы объектов страхования
+      responses:
+        "200": { description: Справочник типов }
+    post:
+      tags: [Справочники]
+      summary: Добавить тип объекта (администратор или CEO)
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Тип добавлен }
+  /object-types/{id}:
+    put:
+      tags: [Справочники]
+      summary: Изменить тип объекта или скрыть его
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Справочник обновлён }
+  /products:
+    get:
+      tags: [Справочники]
+      summary: Каталог страховых продуктов
+      responses:
+        "200": { description: Каталог продуктов и тарифных правил }
+    post:
+      tags: [Справочники]
+      summary: Добавить страховой продукт (администратор или CEO)
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Продукт добавлен }
+  /products/{id}:
+    put:
+      tags: [Справочники]
+      summary: Изменить продукт, цену или доступность
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Продукт обновлён }
+  /objects:
+    get:
+      tags: [Объекты]
+      summary: Собственные объекты клиента
+      responses:
+        "200": { description: Объекты текущего клиента }
+    post:
+      tags: [Объекты]
+      summary: Добавить объект страхования
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Объект добавлен }
+  /objects/{id}:
+    put:
+      tags: [Объекты]
+      summary: Изменить объект
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Объект обновлён }
+    delete:
+      tags: [Объекты]
+      summary: Удалить объект, не связанный с заявками
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Объект удалён }
+        "409": { description: Объект уже связан с заявками }
+  /clients:
+    get:
+      tags: [Управление]
+      summary: Клиенты и агрегированная информация (менеджер и выше)
+      responses:
+        "200": { description: Список клиентов }
+  /applications:
+    get:
+      tags: [Полисы]
+      summary: Заявки текущего клиента или всех клиентов для сотрудника
+      responses:
+        "200": { description: Заявки на полис }
+    post:
+      tags: [Полисы]
+      summary: Подать заявку на один страховой продукт для одного объекта
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Заявка создана с расчётной демонстрационной стоимостью }
+  /applications/{id}/status:
+    patch:
+      tags: [Полисы]
+      summary: Взять заявку в работу, отправить на проверку, одобрить или отклонить
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Статус обновлён; при одобрении выдан полис }
+        "409": { description: Недопустимый переход статуса }
+  /policies:
+    get:
+      tags: [Полисы]
+      summary: Список полисов с рассчитанным по датам статусом
+      responses:
+        "200": { description: Полисы текущего клиента или всех клиентов }
+  /policies/{id}/renew:
+    post:
+      tags: [Полисы]
+      summary: Создать заявку на продление полиса (менеджер и выше)
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Создана новая заявка на продление }
+  /claims:
+    get:
+      tags: [Страховые случаи]
+      summary: Страховые случаи клиента или всех клиентов для сотрудника
+      responses:
+        "200": { description: Список обращений }
+    post:
+      tags: [Страховые случаи]
+      summary: Подать заявку на выплату по своему полису
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Заявка создана со статусом «Новая» }
+  /claims/{id}/status:
+    patch:
+      tags: [Страховые случаи]
+      summary: Обновить статус, сумму выплаты и комментарий (менеджер и выше)
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Решение сохранено }
+  /users:
+    get:
+      tags: [Управление]
+      summary: Список пользователей (администратор и CEO)
+      responses:
+        "200": { description: Пользователи и их роли }
+    post:
+      tags: [Управление]
+      summary: Создать пользователя
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201": { description: Пользователь создан }
+  /users/{id}/active:
+    patch:
+      tags: [Управление]
+      summary: Заблокировать или разблокировать пользователя
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Состояние аккаунта изменено }
+  /users/{id}/role:
+    patch:
+      tags: [Управление]
+      summary: Назначить роль (только CEO)
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Роль назначена; сессии пользователя отозваны }
+  /users/{id}/reset-password:
+    post:
+      tags: [Управление]
+      summary: Сгенерировать одноразовый пароль
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200": { description: Новый временный пароль показан один раз }
+  /stats:
+    get:
+      tags: [Управление]
+      summary: Статистика по полисам, заявкам, премиям и страховым случаям
+      responses:
+        "200": { description: Сводные показатели с ограничением по роли }
+  /audit:
+    get:
+      tags: [Управление]
+      summary: Журнал событий (администратор и CEO)
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 300, default: 100 }
+      responses:
+        "200": { description: Записи аудита }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: INSURANCE_SESSION
+  parameters:
+    CsrfToken:
+      in: header
+      name: X-CSRF-Token
+      required: true
+      schema: { type: string }
+    PathId:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, minimum: 1 }
